@@ -398,20 +398,34 @@ collections:
         label: Biblioteca (estantes y libros elegidos)
         file: assets/data/biblioteca.json
         fields:
+          - name: categorias
+            label: Categorias (los botones grandes)
+            label_singular: categoria
+            widget: list
+            required: false
+            summary: "{{icono}} {{nombre}} ({{id}})"
+            hint: "Agrupan los estantes. Cada estante dice a que categoria va con su id."
+            fields:
+              - { name: id, label: "Id (sin espacios ni tildes)", widget: string, pattern: ["^[a-z0-9-]+$", "Solo minusculas, numeros y guiones"] }
+              - { name: nombre, label: Nombre, widget: string }
+              - { name: nombre_en, label: "Nombre en ingles", widget: string, required: false }
+              - { name: icono, label: "Icono (un simbolo, por ejemplo ✦ ☾ ☠ ✧)", widget: string, required: false }
           - name: estantes
-            label: Estantes
+            label: Estantes (temas)
             label_singular: estante
             widget: list
             summary: "{{nombre}} ({{id}})"
             hint: "Cada estante se llena solo una vez al dia con libros libres de Project Gutenberg y Open Library que traten de estos temas."
             fields:
               - { name: id, label: "Id (sin espacios ni tildes)", widget: string, pattern: ["^[a-z0-9-]+$", "Solo minusculas, numeros y guiones"] }
+              - { name: categoria, label: "Id de la categoria donde va", widget: string, required: false,
+                  hint: "Por ejemplo: magia, mitos, terror, mundos. Si no existe, sale en Otros temas." }
               - { name: nombre, label: Nombre, widget: string }
               - { name: nombre_en, label: "Nombre en ingles", widget: string, required: false }
               - { name: nota, label: "De que va", widget: string, required: false }
               - { name: nota_en, label: "De que va (ingles)", widget: string, required: false }
-              - { name: gutenberg, label: "Temas para buscar en Project Gutenberg (en ingles)", widget: list, required: false,
-                  hint: "Por ejemplo: witchcraft, folklore, ghost stories. Maximo 5." }
+              - { name: gutenberg, label: "Palabras para buscar en Project Gutenberg (en ingles)", widget: list, required: false,
+                  hint: "Se buscan dentro de los temas del catalogo de Gutenberg. Por ejemplo: witchcraft, ghost stories, vampires." }
               - { name: openlibrary, label: "Temas para buscar en Open Library (en ingles)", widget: list, required: false,
                   hint: "Por ejemplo: witchcraft, mythology. Solo salen libros de dominio publico." }
           - name: elegidos
