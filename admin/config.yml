@@ -394,11 +394,62 @@ collections:
               - { name: description_en, label: "Descripcion en ingles", widget: text, required: false }
               - { name: cover, label: Portada, widget: image, required: false }
 
+      - name: biblioteca
+        label: Biblioteca (estantes y libros elegidos)
+        file: assets/data/biblioteca.json
+        fields:
+          - name: estantes
+            label: Estantes
+            label_singular: estante
+            widget: list
+            summary: "{{nombre}} ({{id}})"
+            hint: "Cada estante se llena solo una vez al dia con libros libres de Project Gutenberg y Open Library que traten de estos temas."
+            fields:
+              - { name: id, label: "Id (sin espacios ni tildes)", widget: string, pattern: ["^[a-z0-9-]+$", "Solo minusculas, numeros y guiones"] }
+              - { name: nombre, label: Nombre, widget: string }
+              - { name: nombre_en, label: "Nombre en ingles", widget: string, required: false }
+              - { name: nota, label: "De que va", widget: string, required: false }
+              - { name: nota_en, label: "De que va (ingles)", widget: string, required: false }
+              - { name: gutenberg, label: "Temas para buscar en Project Gutenberg (en ingles)", widget: list, required: false,
+                  hint: "Por ejemplo: witchcraft, folklore, ghost stories. Maximo 5." }
+              - { name: openlibrary, label: "Temas para buscar en Open Library (en ingles)", widget: list, required: false,
+                  hint: "Por ejemplo: witchcraft, mythology. Solo salen libros de dominio publico." }
+          - name: elegidos
+            label: Elegidos por mi
+            label_singular: elegido
+            widget: list
+            required: false
+            summary: "{{titulo}}"
+            hint: "Libros, comics o blogs que quieras poner tu a mano. Solo cosas legales: si no es libre, enlaza a su web oficial."
+            fields:
+              - { name: titulo, label: Titulo, widget: string }
+              - { name: autor, label: "Autor/a", widget: string, required: false }
+              - { name: estante, label: "Id del estante donde va", widget: string, required: false }
+              - { name: tipo, label: Tipo, widget: select, options: [libro, comic, manga, cuento, audio, blog], default: libro }
+              - { name: enlace, label: "Enlace (empieza por https://)", widget: string, pattern: ["^https://", "Tiene que empezar por https://"] }
+              - { name: nota, label: Nota, widget: string, required: false }
+              - { name: nota_en, label: "Nota en ingles", widget: string, required: false }
+          - name: puertas
+            label: Otras bibliotecas (puertas.exe)
+            label_singular: biblioteca
+            widget: list
+            required: false
+            summary: "{{nombre}}"
+            fields:
+              - { name: nombre, label: Nombre, widget: string }
+              - { name: enlace, label: "Enlace (https://)", widget: string, pattern: ["^https://", "Tiene que empezar por https://"] }
+              - { name: nota, label: Nota, widget: string, required: false }
+              - { name: nota_en, label: "Nota en ingles", widget: string, required: false }
+          - { name: ocultar, label: "Libros que no quiero ver (pega su enlace)", widget: list, required: false,
+              hint: "Si sale un libro que no te gusta, copia su enlace (gutenberg.org/ebooks/... o openlibrary.org/works/...) y pegalo aqui." }
+
       - name: redes
         label: Redes (Instagram y Pinterest)
         file: assets/data/redes.json
         fields:
           - { name: instagram, label: "Tu usuario de Instagram (sin @)", widget: string, required: false }
+          - { name: behold, label: "Id del feed de Behold (fotos de Instagram)", widget: string, required: false,
+               hint: "Lo que va en feed-id en el codigo de Behold. Tus ultimas fotos salen solas una vez al dia. Vacio = no salen." }
           - { name: pinterest, label: "Tu usuario de Pinterest", widget: string, required: false,
                hint: "El muro de Pinterest se actualiza solo una vez al dia." }
           - { name: pinterest_boards, label: "Tableros de Pinterest (opcional)", widget: list, required: false,
