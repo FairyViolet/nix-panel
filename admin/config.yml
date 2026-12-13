@@ -311,6 +311,9 @@ collections:
               - { name: nota_en, label: "Nota en ingles", widget: string, required: false }
               - { name: enlace, label: "Enlace (empieza por https://)", widget: string, required: false, pattern: ["^https://", "Tiene que empezar por https://"] }
               - { name: fuente, label: "De donde sale (ej. KIKII)", widget: string, required: false }
+              - { name: auto, label: "La anadio la tarea diaria", widget: boolean, required: false, default: false, hint: "Si la borras, pega tambien su enlace en 'No volver a sugerir' para que no vuelva." }
+          - { name: ocultar, label: "No volver a sugerir (pega el enlace)", widget: list, required: false,
+              hint: "La tarea diaria anade fiestas saficas de los avisos de Humanitix/Eventbrite de tu Gmail. Si no quieres una, pega aqui su enlace." }
 
       - name: notas
         label: Notas rapidas
