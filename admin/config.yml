@@ -292,6 +292,26 @@ collections:
               - { name: artist, label: Artista, widget: string }
               - { name: title, label: Cancion, widget: string }
 
+      - name: sugerencias
+        label: Sugerencias para ti (salidas)
+        file: assets/data/sugerencias.json
+        fields:
+          - name: sugerencias
+            label: Sugerencias
+            label_singular: sugerencia
+            widget: list
+            required: false
+            summary: "{{fecha}} - {{nombre}}"
+            hint: "Planes que recomiendas en Mi cuarto (portada). Copia el enlace del evento (por ejemplo de KIKII). Las que ya pasaron se esconden solas."
+            fields:
+              - { name: fecha, label: "Dia (AAAA-MM-DD)", widget: string, pattern: ["^\\d{4}-\\d{2}-\\d{2}$", "Formato AAAA-MM-DD"] }
+              - { name: nombre, label: Nombre, widget: string }
+              - { name: nombre_en, label: "Nombre en ingles", widget: string, required: false }
+              - { name: nota, label: "Por que te gusta (corto)", widget: string, required: false }
+              - { name: nota_en, label: "Nota en ingles", widget: string, required: false }
+              - { name: enlace, label: "Enlace (empieza por https://)", widget: string, required: false, pattern: ["^https://", "Tiene que empezar por https://"] }
+              - { name: fuente, label: "De donde sale (ej. KIKII)", widget: string, required: false }
+
       - name: notas
         label: Notas rapidas
         file: posts/notas.json
@@ -456,6 +476,52 @@ collections:
               - { name: nota_en, label: "Nota en ingles", widget: string, required: false }
           - { name: ocultar, label: "Libros que no quiero ver (pega su enlace)", widget: list, required: false,
               hint: "Si sale un libro que no te gusta, copia su enlace (gutenberg.org/ebooks/... o openlibrary.org/works/...) y pegalo aqui." }
+
+      - name: pelis
+        label: Recomendaciones (anime y pelis)
+        file: assets/data/pelis.json
+        fields:
+          - name: items
+            label: Mis recomendaciones
+            label_singular: recomendacion
+            widget: list
+            required: false
+            summary: "{{titulo}} ({{tipo}})"
+            hint: "Cada una sale como una cinta VHS en el Videoclub Nix. No hace falta poster: la cinta se dibuja sola con el color que elijas."
+            fields:
+              - { name: titulo, label: Titulo, widget: string }
+              - { name: titulo_en, label: "Titulo en ingles (si cambia)", widget: string, required: false }
+              - { name: original, label: "Titulo original (por ejemplo en japones)", widget: string, required: false }
+              - { name: tipo, label: "Que es", widget: select, default: anime,
+                  options: [{ label: "Serie de anime", value: anime }, { label: "Pelicula de anime", value: anime-peli }, { label: "Pelicula", value: pelicula }, { label: "Serie (no anime)", value: serie }] }
+              - { name: ano, label: "Ano", widget: number, value_type: int, required: false }
+              - { name: genero, label: "Genero (por ejemplo: fantasia, terror)", widget: string, required: false }
+              - { name: genero_en, label: "Genero en ingles", widget: string, required: false }
+              - { name: corazones, label: "Cuanto me gusto (1 a 5 corazones)", widget: number, value_type: int, min: 1, max: 5, default: 5 }
+              - { name: porque, label: "Por que la recomiendo", widget: text }
+              - { name: porque_en, label: "Por que la recomiendo (ingles)", widget: text, required: false }
+              - { name: animos, label: "Para cuando quieres...", widget: select, multiple: true, required: false,
+                  options: [{ label: "llorar bonito", value: llorar }, { label: "sentirme en casa", value: cozy }, { label: "algo raro", value: rara }, { label: "pasar miedo", value: miedo }, { label: "magia", value: magia }, { label: "reir", value: risa }, { label: "pensar", value: pensar }, { label: "aventura", value: aventura }] }
+              - { name: aviso, label: "Aviso (opcional, por ejemplo: tiene escenas fuertes)", widget: string, required: false }
+              - { name: aviso_en, label: "Aviso en ingles", widget: string, required: false }
+              - { name: donde, label: "Donde verla (enlace oficial, https://)", widget: string, required: false, pattern: ["^https://", "Tiene que empezar por https://"],
+                  hint: "Solo webs oficiales: Crunchyroll, Netflix, el canal del estudio... Nada pirata." }
+              - { name: donde_nombre, label: "Nombre de esa web (por ejemplo Crunchyroll)", widget: string, required: false }
+              - { name: color, label: "Color de la cinta", widget: color, required: false }
+              - { name: viendo, label: "La estoy viendo ahora", widget: boolean, required: false, default: false }
+              - { name: fecha, label: "Cuando la anadi", widget: datetime, format: "YYYY-MM-DD", date_format: "YYYY-MM-DD", time_format: false, required: false }
+          - name: animos
+            label: "Animos (los botones 'para cuando quieres...')"
+            label_singular: animo
+            widget: list
+            required: false
+            summary: "{{icono}} {{nombre}} ({{id}})"
+            hint: "Si anades uno nuevo, anade tambien su id en la lista de opciones de arriba (pidelo a Claude)."
+            fields:
+              - { name: id, label: "Id (sin espacios ni tildes)", widget: string, pattern: ["^[a-z0-9-]+$", "Solo minusculas, numeros y guiones"] }
+              - { name: nombre, label: Nombre, widget: string }
+              - { name: nombre_en, label: "Nombre en ingles", widget: string, required: false }
+              - { name: icono, label: "Icono (un simbolo)", widget: string, required: false }
 
       - name: redes
         label: Redes (Instagram y Pinterest)
