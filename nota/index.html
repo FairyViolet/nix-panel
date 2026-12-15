@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#120a1f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nota Nix">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Nota rápida · Mi Mundo Nix</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-192.png">
+<!-- Nota rapida: nota (hasta 2.000 caracteres) y/o animo de hoy (con
+     palabras propias, intensidad 1-5 y "por que") -> posts/notas.json y
+     posts/animo.json; pestanas "ahora mismo" (posts/ahora.json) y metas
+     (posts/metas.json). Cada guardado es UN commit en main de
+     FairyViolet/mi-mundo-nix.
+     GitHub Actions publica la web (Mi cuarto) en 1 o 2 minutos.
+     Usa el mismo token de GitHub que el panel (Contents: read and write),
+     guardado solo en este aparato (localStorage "nix-nota-token").
+     Sin librerias. Todo lo que se pinta va con textContent. -->
+<style>
+  :root {
+    --bg: #120a1f; --card: #1d1230; --card-2: #251740; --text: #f3eaff;
+    --muted: #c3b2dc; --pink: #ff63a5; --blue: #7cc8ff; --line: #4a3470;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    background: radial-gradient(120% 70% at 50% 0%, #2a1446 0%, var(--bg) 60%);
+    font: 17px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 520px; margin: 0 auto; padding: max(20px, env(safe-area-inset-top)) 16px 48px; }
+  h1 { font-size: 1.35rem; margin: 4px 0 2px; letter-spacing: .02em; }
+  h1 span { color: var(--pink); }
+  .sub { margin: 0 0 18px; color: var(--muted); font-size: .92rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; margin: 0 0 14px; }
+  label, .lbl { display: block; font-size: .85rem; color: var(--muted); margin: 0 0 8px; letter-spacing: .04em; }
+  textarea, input[type=text], input[type=password], input[type=date] {
+    width: 100%; min-height: 48px; padding: 12px 14px; border-radius: 12px;
+    border: 1px solid var(--line); background: var(--card-2); color: var(--text);
+    font: inherit;
+  }
+  textarea { min-height: 110px; resize: vertical; }
+  textarea:focus, input:focus { outline: 2px solid var(--blue); outline-offset: 1px; }
+  .moods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .mood {
+    --c: #fff; min-height: 64px; border-radius: 14px; border: 1px solid var(--line);
+    background: var(--card-2); color: var(--text); font: inherit; font-size: .82rem;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    cursor: pointer; transition: background .15s, border-color .15s, box-shadow .15s;
+  }
+  .mood b { font-size: 1.25rem; color: var(--c); line-height: 1; }
+  .mood[aria-pressed=true] { background: color-mix(in srgb, var(--c) 28%, var(--card-2)); border-color: var(--c); box-shadow: 0 0 14px -4px var(--c); }
+  .row { display: flex; gap: 10px; align-items: center; }
+  .row > * { flex: 1; }
+  details { margin-top: 10px; }
+  summary { cursor: pointer; color: var(--blue); font-size: .9rem; min-height: 44px; display: flex; align-items: center; }
+  .send {
+    width: 100%; min-height: 56px; border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--pink); color: #1a0b22; font: inherit; font-weight: 700; font-size: 1.1rem;
+  }
+  .send:disabled { opacity: .5; cursor: default; }
+  .send:not(:disabled):hover, .send:focus-visible { background: #ff8cbd; }
+  .link { background: none; border: 0; color: var(--blue); font: inherit; font-size: .9rem; cursor: pointer; padding: 10px 0; min-height: 44px; text-decoration: underline; }
+  .status { min-height: 1.5em; margin: 12px 0 0; text-align: center; color: var(--muted); }
+  .status.ok { color: #9be6b0; }
+  .status.err { color: #ff9aa8; }
+  .recent { list-style: none; margin: 0; padding: 0; }
+  .recent li { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .recent li:last-child { border-bottom: 0; }
+  .recent .dot { flex: 0 0 10px; height: 10px; margin-top: 7px; border-radius: 50%; background: var(--line); }
+  .recent .txt { flex: 1; }
+  .recent .when { display: block; font-size: .8rem; color: var(--muted); }
+  .recent .del { flex: 0 0 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: none; color: var(--muted); font: inherit; cursor: pointer; }
+  .recent .del:hover, .recent .del:focus-visible { color: #ff9aa8; border-color: #ff9aa8; }
+  .empty { color: var(--muted); margin: 0; }
+  ol { padding-left: 1.2em; color: var(--muted); }
+  li { margin: 6px 0; }
+  code { background: #2a1b45; padding: 1px 5px; border-radius: 4px; color: var(--text); }
+  a { color: var(--blue); }
+  [hidden] { display: none !important; }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 0 0 14px; padding: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; }
+  .tab { min-height: 44px; border: 0; border-radius: 999px; background: none; color: var(--muted); font: inherit; font-size: .95rem; cursor: pointer; }
+  .tab[aria-selected=true] { background: var(--card-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--pink); }
+  .count { display: block; text-align: right; font-size: .78rem; color: var(--muted); margin-top: 4px; }
+  .count.is-near { color: #F2B05E; }
+  .levels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .lvl { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--muted); font: inherit; cursor: pointer; }
+  .lvl[aria-pressed=true] { color: #1a0b22; background: var(--lc, var(--pink)); border-color: var(--lc, var(--pink)); }
+  .gap { margin-top: 14px; }
+  .goal { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+  .goal:last-child { border-bottom: 0; }
+  .goal label { flex: 1; display: flex; gap: 10px; align-items: center; margin: 0; min-height: 44px; color: var(--text); font-size: 1rem; letter-spacing: 0; cursor: pointer; }
+  .goal input[type=checkbox] { width: 24px; height: 24px; accent-color: var(--pink); flex: 0 0 auto; }
+  .goal.is-done label span { text-decoration: line-through; color: var(--muted); }
+  .hint { font-size: .85rem; color: var(--muted); margin: 8px 0 0; }
+  @media (prefers-reduced-motion: reduce) { .mood { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Nota rápida <span>♥</span></h1>
+  <p class="sub">Notas, cómo te sientes, ahora mismo y metas. Sale en Mi cuarto en 1 o 2 minutos.</p>
+
+  <!-- Primera vez en este aparato: pegar el token -->
+  <section class="card" data-setup hidden>
+    <p style="margin-top:0"><b>Primera vez en este móvil.</b> Pega aquí el mismo token de GitHub con el que entras al panel (empieza por <code>github_pat_</code>, lo tienes en Bitwarden).</p>
+    <label for="tok">Token de GitHub</label>
+    <input id="tok" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_...">
+    <p class="status" data-setup-status></p>
+    <button class="send" type="button" data-save-token>Guardar en este móvil</button>
+    <details>
+      <summary>¿No tienes token?</summary>
+      <ol>
+        <li>Abre <a href="https://github.com/settings/personal-access-tokens/new" rel="noopener">esta página de GitHub</a>.</li>
+        <li><b>Repository access</b>: <b>Only select repositories</b> → <code>mi-mundo-nix</code>.</li>
+        <li><b>Permissions → Contents</b>: <b>Read and write</b>.</li>
+        <li><b>Generate token</b>, cópialo y pégalo arriba.</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- Pestanas: nota / ahora mismo / metas -->
+  <div class="tabs" role="tablist" data-tabs hidden>
+    <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="p-nota" id="t-nota">Nota</button>
+    <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="p-ahora" id="t-ahora">Ahora mismo</button>
+    <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="p-metas" id="t-metas">Metas</button>
+  </div>
+
+  <!-- La nota -->
+  <form data-form id="p-nota" role="tabpanel" aria-labelledby="t-nota" hidden>
+    <section class="card">
+      <label for="txt">¿Qué estás pensando? (opcional)</label>
+      <textarea id="txt" maxlength="2000" placeholder="algo corto... o largo, hasta 2.000 caracteres"></textarea>
+      <span class="count" data-count="txt">0 / 2000</span>
+      <details>
+        <summary>En inglés (opcional)</summary>
+        <textarea id="txt-en" maxlength="2000" placeholder="the same, in English"></textarea>
+      </details>
+    </section>
+
+    <section class="card">
+      <span class="lbl">¿Cómo te sientes? (opcional, toca otra vez para quitar)</span>
+      <div class="moods" data-moods></div>
+      <div data-mood-more hidden>
+        <div class="gap">
+          <label for="words">Tus palabras (hasta 3, separadas por comas)</label>
+          <input id="words" type="text" maxlength="80" placeholder="nostálgica, con sueño">
+        </div>
+        <div class="gap">
+          <span class="lbl">Intensidad (1 suave · 5 muy fuerte)</span>
+          <div class="levels" data-levels></div>
+        </div>
+        <div class="gap">
+          <label for="why">¿Por qué? (opcional, se lee al tocar el día)</label>
+          <textarea id="why" maxlength="1000" placeholder="lo que quieras contar"></textarea>
+          <span class="count" data-count="why">0 / 1000</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <label for="day">Día</label><input id="day" type="date">
+    </section>
+
+    <button class="send" type="submit" data-send>Enviar</button>
+    <p class="status" data-status role="status" aria-live="polite"></p>
+  </form>
+
+  <!-- Ahora mismo -->
+  <section id="p-ahora" role="tabpanel" aria-labelledby="t-ahora" hidden>
+    <section class="card">
+      <p class="hint" style="margin-top:0">Lo que estás leyendo, viendo, jugando o escuchando. Deja vacío lo que no quieras mostrar.</p>
+      <div class="gap"><label for="now-leyendo">📖 Leyendo</label><input id="now-leyendo" data-now="leyendo" type="text" maxlength="120"></div>
+      <div class="gap"><label for="now-viendo">📺 Viendo</label><input id="now-viendo" data-now="viendo" type="text" maxlength="120"></div>
+      <div class="gap"><label for="now-jugando">🎮 Jugando</label><input id="now-jugando" data-now="jugando" type="text" maxlength="120"></div>
+      <div class="gap"><label for="now-escuchando">♫ Escuchando</label><input id="now-escuchando" data-now="escuchando" type="text" maxlength="120"></div>
+    </section>
+    <button class="send" type="button" data-save-now>Guardar ahora mismo</button>
+    <p class="status" data-now-status role="status" aria-live="polite"></p>
+  </section>
+
+  <!-- Metas -->
+  <section id="p-metas" role="tabpanel" aria-labelledby="t-metas" hidden>
+    <section class="card">
+      <span class="lbl">Tus metas (toca para tachar)</span>
+      <div data-goals><p class="empty">Cargando…</p></div>
+    </section>
+    <section class="card">
+      <label for="goal-new">Meta nueva</label>
+      <input id="goal-new" type="text" maxlength="140" placeholder="terminar el PTE">
+      <details>
+        <summary>En inglés (opcional)</summary>
+        <input id="goal-new-en" type="text" maxlength="140" placeholder="finish the PTE">
+      </details>
+      <button class="link" type="button" data-goal-add>+ Añadir a la lista</button>
+    </section>
+    <button class="send" type="button" data-save-goals>Guardar metas</button>
+    <p class="status" data-goals-status role="status" aria-live="polite"></p>
+    <p class="hint">Las metas que escribes en Obsidian (nota "Mi cuarto") se cambian allí.</p>
+  </section>
+
+  <section class="card" data-recent-box hidden>
+    <span class="lbl">Tus últimas notas</span>
+    <ul class="recent" data-recent></ul>
+  </section>
+
+  <p style="text-align:center">
+    <a href="../admin/">Ir al panel completo</a> ·
+    <button class="link" type="button" data-forget hidden>Olvidar token en este móvil</button>
+  </p>
+</main>
+
+<script>
+(function () {
+  'use strict';
+  var REPO = 'FairyViolet/mi-mundo-nix';
+  var BRANCH = 'main';
+  var API = 'https://api.github.com/repos/' + REPO;
+  var KEY = 'nix-nota-token';
+  var F = { notas: 'posts/notas.json', animo: 'posts/animo.json', ahora: 'posts/ahora.json', metas: 'posts/metas.json' };
+  var NOW_KEYS = ['leyendo', 'viendo', 'jugando', 'escuchando'];
+
+  /* Mismos animos y colores que MOODS de assets/js/diario.js */
+  var MOODS = [
+    ['feliz', '#FF63A5', '♥'], ['tranquila', '#7FC4F2', '☾'],
+    ['inspirada', '#C79BE8', '✦'], ['cansada', '#8C74A0', 'z'],
+    ['triste', '#4A8FD4', '☂'], ['ansiosa', '#F2B05E', '!'],
+    ['enojada', '#E0475B', '✕'], ['rara', '#7BD389', '?']
+  ];
+  var COLOR = {};
+  MOODS.forEach(function (m) { COLOR[m[0]] = m[1]; });
+
+  var $ = function (s) { return document.querySelector(s); };
+  var setup = $('[data-setup]'), form = $('[data-form]'), forget = $('[data-forget]');
+  var status = $('[data-status]'), sendBtn = $('[data-send]');
+  var picked = '', level = 0;
+
+  function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function today() { return new Date().toLocaleDateString('sv-SE'); } /* AAAA-MM-DD en hora local */
+  function say(el, text, kind) { el.textContent = text; el.className = 'status' + (kind ? ' ' + kind : ''); }
+  function clean(v) { return String(v || '').trim(); }
+  function oneLine(v) { return clean(v).replace(/[ \t]+/g, ' '); }
+  /* Las notas largas guardan sus saltos de linea (maximo uno en blanco) */
+  function paragraphs(v) { return clean(v).replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n'); }
+
+  function gh(path, opts) {
+    opts = opts || {};
+    return fetch(API + path, {
+      method: opts.method || 'GET',
+      cache: 'no-store',
+      headers: {
+        'Authorization': 'Bearer ' + token(),
+        'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'Content-Type': 'application/json'
+      },
+      body: opts.body ? JSON.stringify(opts.body) : undefined
+    }).then(function (r) {
+      if (r.status === 401 || r.status === 403) throw new Error('token');
+      if (!r.ok) { var e = new Error('http ' + r.status); e.status = r.status; throw e; }
+      return r.json();
+    });
+  }
+
+  function decode(b64) {
+    var bin = atob(String(b64 || '').replace(/\s/g, ''));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder('utf-8').decode(bytes);
+  }
+  function blank(name) { return name === 'ahora' ? {} : []; }
+  function readFile(name, ref) {
+    return gh('/contents/' + F[name] + '?ref=' + ref).then(function (f) {
+      try {
+        var v = JSON.parse(decode(f.content));
+        return (name === 'ahora' ? (v && typeof v === 'object' && !Array.isArray(v)) : Array.isArray(v)) ? v : blank(name);
+      } catch (e) { return blank(name); }
+    }).catch(function (e) { if (e.status === 404) return blank(name); throw e; });
+  }
+  function headSha() { return gh('/git/ref/heads/' + BRANCH).then(function (r) { return r.object.sha; }); }
+  function load(names) {
+    return headSha().then(function (sha) {
+      return Promise.all(names.map(function (n) { return readFile(n, sha); }));
+    }).then(function (vals) {
+      var d = {};
+      names.forEach(function (n, i) { d[n] = vals[i]; });
+      return d;
+    });
+  }
+
+  /* Un solo commit con los archivos que cambian. change(d) modifica
+     d.notas / d.animo / d.ahora / d.metas y devuelve el mensaje, o ''. */
+  function commit(names, change, tries) {
+    tries = tries || 0;
+    var head, d = {}, before = {};
+    return headSha().then(function (sha) {
+      head = sha;
+      return Promise.all(names.map(function (n) { return readFile(n, head); }).concat([gh('/git/commits/' + head)]));
+    }).then(function (r) {
+      names.forEach(function (n, i) { d[n] = r[i]; before[n] = JSON.stringify(r[i]); });
+      var msg = change(d);
+      if (!msg) return null;
+      var tree = names.filter(function (n) { return JSON.stringify(d[n]) !== before[n]; }).map(function (n) {
+        return { path: F[n], mode: '100644', type: 'blob', content: JSON.stringify(d[n], null, 2) + '\n' };
+      });
+      if (!tree.length) return d;
+      return gh('/git/trees', { method: 'POST', body: { base_tree: r[names.length].tree.sha, tree: tree } })
+        .then(function (t) { return gh('/git/commits', { method: 'POST', body: { message: msg, tree: t.sha, parents: [head] } }); })
+        .then(function (c) { return gh('/git/refs/heads/' + BRANCH, { method: 'PATCH', body: { sha: c.sha } }); })
+        .then(function () { return d; });
+    }).catch(function (e) {
+      /* Otro cambio llego justo a la vez (panel, Obsidian): se reintenta */
+      if (e.status === 422 && tries < 2) return commit(names, change, tries + 1);
+      throw e;
+    });
+  }
+
+  function fail(el) {
+    return function (e) {
+      say(el, e.message === 'token'
+        ? 'GitHub no acepta el token (¿caducó?). Pulsa "Olvidar token" y pega uno nuevo.'
+        : 'No se pudo guardar (¿sin internet?). Lo que escribiste sigue aquí: prueba otra vez.', 'err');
+    };
+  }
+
+  /* --- Contadores de caracteres ----------------------------------------- */
+  document.querySelectorAll('[data-count]').forEach(function (c) {
+    var t = document.getElementById(c.getAttribute('data-count'));
+    var max = t.maxLength;
+    function upd() { c.textContent = t.value.length + ' / ' + max; c.classList.toggle('is-near', t.value.length > max * 0.9); }
+    t.addEventListener('input', upd); upd();
+  });
+
+  /* --- Ultimas notas, con boton para borrar ------------------------------ */
+  function fmt(iso) {
+    var d = new Date(iso + 'T00:00:00');
+    return isNaN(d) ? iso : d.toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' });
+  }
+  function drawRecent(notes) {
+    var ul = $('[data-recent]');
+    ul.textContent = '';
+    var list = (notes || []).filter(function (n) { return n && n.text; })
+      .sort(function (a, b) { return String(b.date).localeCompare(String(a.date)); }).slice(0, 5);
+    $('[data-recent-box]').hidden = !list.length || form.hidden;
+    list.forEach(function (n) {
+      var li = document.createElement('li');
+      var dot = document.createElement('span'); dot.className = 'dot';
+      if (COLOR[n.mood]) dot.style.background = COLOR[n.mood];
+      var txt = document.createElement('span'); txt.className = 'txt';
+      txt.textContent = n.text.length > 160 ? n.text.slice(0, 160) + '…' : n.text;
+      var when = document.createElement('span'); when.className = 'when';
+      when.textContent = fmt(String(n.date)) + (n.mood ? ' · ' + n.mood : '');
+      txt.appendChild(when);
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'del'; del.textContent = '✕';
+      del.setAttribute('aria-label', 'Borrar esta nota');
+      del.addEventListener('click', function () {
+        if (!confirm('¿Borrar esta nota de la web?\n\n' + n.text.slice(0, 200))) return;
+        say(status, 'Borrando…');
+        commit(['notas'], function (d) {
+          var i = d.notas.findIndex(function (x) { return x && x.date === n.date && x.text === n.text; });
+          if (i < 0) return '';
+          d.notas.splice(i, 1);
+          return 'Nota rapida: borrar una nota';
+        }).then(function (d) {
+          say(status, 'Borrada. La web se actualiza en 1 o 2 minutos.', 'ok');
+          if (d) drawRecent(d.notas);
+        }).catch(fail(status));
+      });
+      li.appendChild(dot); li.appendChild(txt); li.appendChild(del);
+      ul.appendChild(li);
+    });
+  }
+
+  /* --- Animos e intensidad ----------------------------------------------- */
+  var box = $('[data-moods]'), more = $('[data-mood-more]'), lvBox = $('[data-levels]');
+  function paintLevels() {
+    lvBox.querySelectorAll('.lvl').forEach(function (x) {
+      x.style.setProperty('--lc', COLOR[picked] || '');
+      x.setAttribute('aria-pressed', String(Number(x.dataset.lv) === level));
+    });
+  }
+  MOODS.forEach(function (m) {
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'mood'; b.style.setProperty('--c', m[1]);
+    b.setAttribute('aria-pressed', 'false');
+    var i = document.createElement('b'); i.textContent = m[2];
+    b.appendChild(i); b.appendChild(document.createTextNode(m[0]));
+    b.addEventListener('click', function () {
+      picked = picked === m[0] ? '' : m[0];
+      box.querySelectorAll('.mood').forEach(function (x) {
+        x.setAttribute('aria-pressed', String(x === b && picked === m[0]));
+      });
+      more.hidden = !picked;
+      paintLevels();
+    });
+    box.appendChild(b);
+  });
+  for (var lv = 1; lv <= 5; lv++) {
+    var lb = document.createElement('button');
+    lb.type = 'button'; lb.className = 'lvl'; lb.textContent = String(lv); lb.dataset.lv = String(lv);
+    lb.setAttribute('aria-pressed', 'false');
+    lb.setAttribute('aria-label', 'Intensidad ' + lv + ' de 5');
+    lb.addEventListener('click', function () {
+      var n = Number(this.dataset.lv);
+      level = level === n ? 0 : n;
+      paintLevels();
+    });
+    lvBox.appendChild(lb);
+  }
+  function wordsOf(v) {
+    return String(v || '').split(',').map(oneLine).filter(Boolean).map(function (w) { return w.slice(0, 24); }).slice(0, 3);
+  }
+
+  /* --- Enviar nota y/o animo ---------------------------------------------- */
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var text = paragraphs($('#txt').value);
+    var textEn = paragraphs($('#txt-en').value);
+    var words = picked ? wordsOf($('#words').value) : [];
+    var why = picked ? paragraphs($('#why').value) : '';
+    var day = $('#day').value || today();
+    if (!text && !picked) { say(status, 'Escribe algo o elige cómo te sientes.', 'err'); return; }
+    sendBtn.disabled = true;
+    say(status, 'Enviando…');
+    commit(['notas', 'animo'], function (d) {
+      if (text) {
+        var n = { date: day, text: text };
+        if (textEn) n.text_en = textEn;
+        if (picked) n.mood = picked;
+        if (words.length) n.words = words;
+        d.notas.unshift(n);
+      }
+      if (picked) {
+        for (var i = d.animo.length - 1; i >= 0; i--) if (d.animo[i] && String(d.animo[i].date).slice(0, 10) === day) d.animo.splice(i, 1);
+        var m = { date: day, mood: picked };
+        if (words.length) m.words = words;
+        if (level) m.level = level;
+        var note = why || (text.length <= 280 ? text : '');
+        if (note) m.note = note;
+        if (!why && textEn && text.length <= 280) m.note_en = textEn;
+        d.animo.unshift(m);
+      }
+      return 'Nota rapida: ' + (text ? 'nota' : '') + (text && picked ? ' + ' : '') + (picked ? 'animo ' + picked : '') + ' (' + day + ')';
+    }).then(function (d) {
+      say(status, '¡Enviado! Sale en Mi cuarto en 1 o 2 minutos. ♥', 'ok');
+      ['#txt', '#txt-en', '#words', '#why'].forEach(function (q) { $(q).value = ''; $(q).dispatchEvent(new Event('input')); });
+      picked = ''; level = 0; more.hidden = true;
+      box.querySelectorAll('.mood').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+      paintLevels();
+      if (d) drawRecent(d.notas);
+    }).catch(fail(status)).then(function () { sendBtn.disabled = false; });
+  });
+
+  /* --- Ahora mismo ---------------------------------------------------------- */
+  var nowStatus = $('[data-now-status]');
+  function fillNow(now) {
+    NOW_KEYS.forEach(function (k) { $('[data-now="' + k + '"]').value = (now && now[k]) || ''; });
+  }
+  $('[data-save-now]').addEventListener('click', function () {
+    var btn = this;
+    var vals = {};
+    NOW_KEYS.forEach(function (k) { vals[k] = oneLine($('[data-now="' + k + '"]').value); });
+    btn.disabled = true;
+    say(nowStatus, 'Guardando…');
+    commit(['ahora'], function (d) {
+      NOW_KEYS.forEach(function (k) { d.ahora[k] = vals[k]; });
+      d.ahora.actualizado = today();
+      return 'Nota rapida: ahora mismo';
+    }).then(function () { say(nowStatus, '¡Guardado! Sale en Mi cuarto en 1 o 2 minutos.', 'ok'); })
+      .catch(fail(nowStatus)).then(function () { btn.disabled = false; });
+  });
+
+  /* --- Metas ------------------------------------------------------------------ */
+  var goals = null;                    /* copia local hasta pulsar Guardar */
+  var goalsBox = $('[data-goals]'), goalsStatus = $('[data-goals-status]');
+  function drawGoals() {
+    goalsBox.textContent = '';
+    if (!goals || !goals.length) {
+      var p = document.createElement('p'); p.className = 'empty';
+      p.textContent = goals ? 'Todavía no hay metas. Añade una abajo.' : 'Cargando…';
+      goalsBox.appendChild(p);
+      return;
+    }
+    goals.forEach(function (g, i) {
+      var row = document.createElement('div'); row.className = 'goal' + (g.done ? ' is-done' : '');
+      var lab = document.createElement('label');
+      var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!g.done;
+      cb.addEventListener('change', function () { g.done = cb.checked; row.classList.toggle('is-done', g.done); });
+      var t = document.createElement('span'); t.textContent = g.text;
+      lab.appendChild(cb); lab.appendChild(t);
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'del'; del.textContent = '✕';
+      del.setAttribute('aria-label', 'Quitar esta meta');
+      del.addEventListener('click', function () { goals.splice(i, 1); drawGoals(); });
+      row.appendChild(lab); row.appendChild(del);
+      goalsBox.appendChild(row);
+    });
+  }
+  $('[data-goal-add]').addEventListener('click', function () {
+    var t = oneLine($('#goal-new').value), en = oneLine($('#goal-new-en').value);
+    if (!t) { $('#goal-new').focus(); return; }
+    var g = { text: t, done: false };
+    if (en) g.text_en = en;
+    (goals = goals || []).push(g);
+    $('#goal-new').value = ''; $('#goal-new-en').value = '';
+    drawGoals();
+    say(goalsStatus, 'Añadida. Pulsa "Guardar metas" para publicarla.');
+  });
+  $('[data-save-goals]').addEventListener('click', function () {
+    if (!goals) return;
+    var btn = this, mine = goals.map(function (g) { return Object.assign({}, g); });
+    btn.disabled = true;
+    say(goalsStatus, 'Guardando…');
+    commit(['metas'], function (d) { d.metas = mine; return 'Nota rapida: metas'; })
+      .then(function () { say(goalsStatus, '¡Guardadas! Salen en Mi cuarto en 1 o 2 minutos.', 'ok'); })
+      .catch(fail(goalsStatus)).then(function () { btn.disabled = false; });
+  });
+
+  /* --- Pestanas ---------------------------------------------------------------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  function openTab(tab) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    $('[data-recent-box]').hidden = tab.id !== 't-nota' || !$('[data-recent]').children.length;
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { openTab(t); });
+    t.addEventListener('keydown', function (e) {
+      var k = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (!k) return;
+      var n = tabs[(i + k + tabs.length) % tabs.length];
+      n.focus(); openTab(n);
+    });
+  });
+
+  /* --- Token ---------------------------------------------------------------- */
+  $('[data-save-token]').addEventListener('click', function () {
+    var v = $('#tok').value.trim();
+    var st = $('[data-setup-status]');
+    if (!/^(github_pat_|ghp_)/.test(v)) { say(st, 'Eso no parece un token (empieza por github_pat_).', 'err'); return; }
+    try { localStorage.setItem(KEY, v); } catch (e) {}
+    say(st, 'Comprobando…');
+    gh('').then(function () { $('#tok').value = ''; show(); })
+      .catch(function () {
+        try { localStorage.removeItem(KEY); } catch (e) {}
+        say(st, 'GitHub no acepta ese token para mi-mundo-nix. Revisa que tenga Contents: Read and write.', 'err');
+      });
+  });
+  forget.addEventListener('click', function () {
+    if (!confirm('¿Olvidar el token en este móvil? Tendrás que pegarlo otra vez.')) return;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    show();
+  });
+
+  function show() {
+    var has = !!token();
+    setup.hidden = has; forget.hidden = !has; $('[data-tabs]').hidden = !has;
+    $('[data-recent-box]').hidden = true;
+    if (!has) { form.hidden = true; $('#p-ahora').hidden = true; $('#p-metas').hidden = true; return; }
+    openTab(tabs[0]);
+    $('#day').value = today();
+    load(['notas', 'ahora', 'metas']).then(function (d) {
+      drawRecent(d.notas);
+      fillNow(d.ahora);
+      goals = d.metas.filter(function (g) { return g && g.text; });
+      drawGoals();
+    }).catch(function () { goals = goals || []; drawGoals(); });
+  }
+  show();
+})();
+</script>
+</body>
+</html>

@@ -346,8 +346,10 @@ collections:
             fields:
               - { name: date, label: Fecha, widget: datetime, type: date }
               - { name: mood, label: "Como me siento", widget: select, options: [{ label: "feliz", value: feliz }, { label: "tranquila", value: tranquila }, { label: "inspirada", value: inspirada }, { label: "cansada", value: cansada }, { label: "triste", value: triste }, { label: "ansiosa", value: ansiosa }, { label: "enojada", value: enojada }, { label: "rara", value: rara }] }
-              - { name: note, label: "Por que (opcional)", widget: string, required: false }
-              - { name: note_en, label: "Por que, en ingles (opcional)", widget: string, required: false }
+              - { name: words, label: "Mis palabras (opcional, hasta 3: nostalgica, con sueno...)", widget: list, required: false, max: 3 }
+              - { name: level, label: "Intensidad 1-5 (opcional)", widget: number, value_type: int, min: 1, max: 5, required: false }
+              - { name: note, label: "Por que (opcional)", widget: text, required: false }
+              - { name: note_en, label: "Por que, en ingles (opcional)", widget: text, required: false }
 
       - name: ahora
         label: Ahora mismo
