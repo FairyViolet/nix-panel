@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#120a1f">
+<title>Colores · Mi Mundo Nix</title>
+<link rel="icon" href="https://ultravioletfairy.neocities.org/assets/img/icons/floppy-heart.webp">
+<!-- Panel de colores: Iris cambia los colores de la web y los ve al momento en
+     la web de verdad, metida en un marco. Publicar = UN commit en main que solo
+     toca assets/data/colores.json; GitHub Actions tine el CSS y lo sube.
+     Las cuentas de color estan en assets/js/colores.js (las hace la web dentro
+     del marco): aqui solo hay botones.
+     Mismo token que el panel y la nota rapida (localStorage "nix-nota-token").
+     Para probar en local: ?web=http://localhost:8000/
+     Sin librerias. Todo lo que se pinta va con textContent. -->
+<style>
+  :root {
+    --bg: #120a1f; --card: #1d1230; --card-2: #251740; --text: #f3eaff;
+    --muted: #c3b2dc; --pink: #ff63a5; --blue: #7cc8ff; --line: #4a3470;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; color: var(--text); background: var(--bg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  [hidden] { display: none !important; }
+  a { color: var(--blue); }
+  button, input, select { font: inherit; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  .app { display: grid; grid-template-columns: 400px minmax(0, 1fr); height: 100vh; height: 100dvh; }
+  .side { overflow-y: auto; padding: 18px 18px 0; border-right: 1px solid var(--line); display: flex; flex-direction: column; }
+  h1 { font-size: 1.35rem; margin: 0; }
+  h1 span { color: var(--pink); }
+  h2 { font-size: .95rem; margin: 22px 0 8px; color: var(--text); }
+  .sub { margin: 4px 0 0; color: var(--muted); font-size: .92rem; }
+  .pals { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .pal { position: relative; display: flex; }
+  .pal > button:first-child {
+    flex: 1; min-width: 0; min-height: 58px; padding: 8px 10px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); text-align: left; cursor: pointer; font-size: .9rem;
+  }
+  .pal > button:first-child:hover { border-color: var(--pink); }
+  .pal b { display: block; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pal.is-mine b { padding-right: 34px; }
+  .chips { display: flex; height: 14px; margin-top: 6px; border-radius: 4px; overflow: hidden; }
+  .chips i { flex: 1; }
+  .pal .x { position: absolute; top: 0; right: 0; width: 44px; height: 38px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+  .pal .x:hover { color: #ff9aa8; }
+  .row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid var(--line); }
+  .row:last-child { border-bottom: 0; }
+  .row input[type=color] { width: 52px; height: 48px; padding: 0; border: 2px solid var(--line); border-radius: 12px; background: none; cursor: pointer; }
+  .row input[type=color]::-webkit-color-swatch-wrapper { padding: 3px; }
+  .row input[type=color]::-webkit-color-swatch { border: 0; border-radius: 7px; }
+  .row label { display: block; font-weight: 600; }
+  .row small { display: block; color: var(--muted); line-height: 1.35; }
+  .row .warn { color: #ffcf7a; }
+  .hex { width: 88px; min-height: 40px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
+  .hex.is-bad { border-color: #ff9aa8; }
+  .back { display: block; width: 88px; min-height: 28px; border: 0; background: none; color: var(--blue); font-size: .8rem; cursor: pointer; }
+  .back[disabled] { visibility: hidden; }
+  .btn { min-height: 44px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--pink); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .save { display: flex; gap: 8px; margin-top: 10px; }
+  .save input, .tok input { flex: 1; min-width: 0; min-height: 44px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); }
+  .foot { position: sticky; bottom: 0; margin: 18px -18px 0; padding: 12px 18px max(14px, env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); }
+  .go { width: 100%; min-height: 52px; border: 0; border-radius: 999px; background: var(--pink); color: #1a0b22; font-weight: 700; font-size: 1.05rem; cursor: pointer; }
+  .go:hover:not(:disabled) { background: #ff8cbd; }
+  .go:disabled { opacity: .5; cursor: default; }
+  .status { margin: 8px 0 0; min-height: 1.5em; font-size: .92rem; color: var(--muted); text-align: center; }
+  .status.ok { color: #9be6b0; } .status.err { color: #ff9aa8; }
+  .tok { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+  .tok p { margin: 0 0 8px; font-size: .92rem; }
+  .tok div { display: flex; gap: 8px; }
+  .view { display: flex; flex-direction: column; min-width: 0; background: #0a0612; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .bar select { min-height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--card-2); color: var(--text); padding: 0 10px; }
+  .bar .btn[aria-pressed=true] { border-color: var(--pink); box-shadow: inset 0 0 0 1px var(--pink); }
+  .bar .state { margin-left: auto; color: var(--muted); font-size: .88rem; }
+  .stage { flex: 1; min-height: 0; display: flex; justify-content: center; }
+  iframe { flex: 1; width: 100%; height: 100%; border: 0; background: #12060f; }
+  .stage.is-phone { padding: 14px; }
+  .stage.is-phone iframe { flex: 0 0 390px; border: 1px solid var(--line); border-radius: 22px; }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 44dvh minmax(0, 1fr); }
+    .view { grid-row: 1; border-bottom: 1px solid var(--line); }
+    .side { grid-row: 2; border-right: 0; }
+    .bar { padding: 6px 10px; }
+    .bar [data-size], .bar .state { display: none; }
+    .bar select { flex: 1; }
+    .stage.is-phone { padding: 0; }
+    .stage.is-phone iframe { flex: 1; border: 0; border-radius: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="side">
+    <h1>Colores de mi web <span>♥</span></h1>
+    <p class="sub">Toca un color y mira el cambio al lado. Nadie más lo ve hasta que pulses Publicar.</p>
+
+    <h2>Empezar desde una paleta</h2>
+    <div class="pals" data-pals></div>
+    <div class="btns">
+      <button class="btn" type="button" data-luck>Sorpréndeme</button>
+      <button class="btn" type="button" data-undo disabled>Deshacer</button>
+    </div>
+
+    <h2>Color por color</h2>
+    <div data-rows></div>
+
+    <h2>Guardar esta paleta para luego</h2>
+    <div class="save">
+      <input type="text" maxlength="30" placeholder="ponle un nombre" aria-label="Nombre de la paleta" data-name>
+      <button class="btn" type="button" data-keep>Guardar</button>
+    </div>
+    <p class="sub">Se queda en este aparato, y al publicar también en tu web, para verla desde cualquiera.</p>
+    <p class="sub">Los dibujos (lazos, encajes, tarot, velas, tu arte) no cambian de color. Tampoco la bandera trans.</p>
+    <p class="sub"><a href="../">Volver al panel</a> · <button class="back" style="display:inline;width:auto;font-size:inherit;padding:0" type="button" data-forget hidden>Olvidar token en este aparato</button></p>
+
+    <div class="foot">
+      <div class="tok" data-tok hidden>
+        <p>Para publicar, pega el mismo token de GitHub del panel (empieza por <b>github_pat_</b>). Solo la primera vez en este aparato.</p>
+        <div>
+          <input type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_..." aria-label="Token de GitHub" data-tok-in>
+          <button class="btn" type="button" data-tok-ok>Seguir</button>
+        </div>
+      </div>
+      <button class="go" type="button" data-go disabled>Publicar estos colores</button>
+      <p class="status" role="status" aria-live="polite" data-status>Abriendo tu web…</p>
+    </div>
+  </div>
+
+  <div class="view">
+    <div class="bar">
+      <select aria-label="Página que se ve" data-page>
+        <option value="">Portada</option>
+        <option value="blog.html">Diario</option>
+        <option value="poemas.html">Poemas</option>
+        <option value="dibujos.html">Dibujos</option>
+        <option value="cuarto.html">Mi cuarto</option>
+        <option value="musica.html">Música</option>
+        <option value="luna.html">Luna</option>
+        <option value="grimorio.html">Grimorio</option>
+        <option value="criaturas.html">Criaturas</option>
+        <option value="pelis.html">Videoclub</option>
+      </select>
+      <button class="btn" type="button" data-size="pc" aria-pressed="true">Ordenador</button>
+      <button class="btn" type="button" data-size="phone" aria-pressed="false">Móvil</button>
+      <button class="btn" type="button" data-compare>Mantén pulsado: antes</button>
+      <span class="state" data-state></span>
+    </div>
+    <div class="stage" data-stage><iframe title="Tu web con los colores que eliges" data-web></iframe></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var LOCAL = /^(localhost|127\.0\.0\.1)$/;
+  var WEB = 'https://ultravioletfairy.neocities.org/';
+  /* Solo en local: ver otra copia de la web */
+  var other = new URLSearchParams(location.search).get('web');
+  if (other && LOCAL.test(location.hostname) && LOCAL.test(new URL(other).hostname)) WEB = other;
+  var ORIGIN = new URL(WEB).origin;
+
+  var API = 'https://api.github.com/repos/FairyViolet/mi-mundo-nix';
+  var FILE = 'assets/data/colores.json';
+  var KEY = 'nix-nota-token', MINE = 'nix-paletas', DRAFT = 'nix-colores-borrador';
+
+  var ROWS = [
+    ['fondo', 'Fondo', 'la noche de detrás y el interior de las ventanas'],
+    ['vino', 'Sombras', 'sombras de botones y ventanas, brillo de abajo'],
+    ['rosa', 'Color principal', 'botones, bordes, títulos y enlaces'],
+    ['lila', 'Segundo color', 'etiquetas, detalles y texto suave'],
+    ['azul', 'Azul', 'rótulos de consola y luces frías'],
+    ['neon', 'Luces', 'aguamarina de la música y los avisos buenos'],
+    ['oro', 'Lo elegido', 'marcos y flechas de lo que está seleccionado'],
+    ['texto', 'Texto', 'casi todo lo que se lee']
+  ];
+  /* Puntos de partida. Una familia que falta se queda con su color original. */
+  var READY = [
+    { nombre: 'Vino', colores: { fondo: '#0a0509', vino: '#35102a', rosa: '#cf5f8e', lila: '#9a86c4', oro: '#b8975a' } },
+    { nombre: 'Amatista', colores: { fondo: '#07050d', vino: '#22133f', rosa: '#a878cf', lila: '#8a7fd0', oro: '#b8975a' } },
+    { nombre: 'Acero', colores: { fondo: '#06070b', vino: '#1d1f2b', rosa: '#b08fa6', lila: '#8b93b0', oro: '#a79b86' } },
+    { nombre: 'Medianoche', colores: { fondo: '#070b1a', vino: '#1c2f6b', rosa: '#7fa8ff', lila: '#b9a4ff', azul: '#8fe0ff', oro: '#e6d08a', texto: '#eaf0ff' } },
+    { nombre: 'Absenta', colores: { fondo: '#07100d', vino: '#1d4a37', rosa: '#6fdca6', lila: '#a9c7a0', azul: '#8fd6d6', oro: '#dccb74', texto: '#e9f7ee' } },
+    { nombre: 'Sangre y vela', colores: { fondo: '#100607', vino: '#5e1220', rosa: '#f0596c', lila: '#c79aa8', azul: '#a9b9cc', oro: '#efb765', texto: '#fbeceb' } }
+  ];
+
+  var $ = function (s) { return document.querySelector(s); };
+  var frame = $('[data-web]'), status = $('[data-status]'), go = $('[data-go]'), undoBtn = $('[data-undo]');
+  var base = null, live = {}, now = {}, remote = [], past = [], ui = {};
+  var ready = false, compare = false, seq = 0, slow = 0, queued = null, busy = false;
+
+  function say(t, k) { status.textContent = t; status.className = 'status' + (k ? ' ' + k : ''); }
+  function get(k, d) { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } }
+  function put(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function token() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
+  function hexOf(v) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(v || '').trim());
+    if (!m) return '';
+    return ('#' + (m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1])).toLowerCase();
+  }
+  /* Solo familias conocidas, colores validos y distintos del original */
+  function tidy(c) {
+    var out = {};
+    ROWS.forEach(function (r) { var h = hexOf(c && c[r[0]]); if (h && (!base || h !== base[r[0]])) out[r[0]] = h; });
+    return out;
+  }
+  function same(a, b) { return ROWS.every(function (r) { return (a[r[0]] || '') === (b[r[0]] || ''); }); }
+  function palettes(list) {
+    return (Array.isArray(list) ? list : []).filter(function (p) { return p && p.nombre && p.colores; })
+      .map(function (p) { return { nombre: String(p.nombre).slice(0, 30), colores: tidy(p.colores) }; }).slice(0, 40);
+  }
+
+  /* --- Hablar con la web del marco -------------------------------------------- */
+  function send(first) {
+    if (!ready || !frame.contentWindow) return;
+    frame.contentWindow.postMessage({ nix: 'colores', n: ++seq, inicio: !!first, colores: compare ? live : now }, ORIGIN);
+  }
+  function soon() { clearTimeout(queued); queued = setTimeout(send, 60); }
+  function open(page) {
+    ready = false;
+    clearTimeout(slow);
+    slow = setTimeout(function () {
+      say('Tu web no contesta. Mira si tienes internet y recarga esta página.', 'err');
+    }, 20000);
+    frame.src = WEB + page;
+  }
+  window.addEventListener('message', function (e) {
+    if (e.origin !== ORIGIN || e.source !== frame.contentWindow || !e.data) return;
+    var m = e.data;
+    if (m.nix === 'lista') { ready = true; send(!base); return; }
+    if (m.nix !== 'colores') return;
+    clearTimeout(slow);
+    if (m.error) { say('No pude leer los colores de tu web. Recarga esta página.', 'err'); return; }
+    if (!base) {
+      base = m.base;
+      live = tidy(m.publicados && m.publicados.colores);
+      remote = palettes(m.publicados && m.publicados.guardadas);
+      now = tidy(get(DRAFT, null) || live);
+      put(MINE, merge());
+      say('');
+      drawPals(); paint();
+      send();
+      return;
+    }
+    if (m.n === seq && !compare) notes(m);
+  });
+
+  /* --- Filas de color ----------------------------------------------------------- */
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text) n.textContent = text;
+    return n;
+  }
+  ROWS.forEach(function (r) {
+    var id = r[0], row = el('div', 'row');
+    var pick = el('input'); pick.type = 'color'; pick.id = 'c-' + id; pick.disabled = true;
+    var mid = el('div'), lab = el('label', '', r[1]); lab.htmlFor = pick.id;
+    var warn = el('small', 'warn'); warn.hidden = true;
+    mid.append(lab, el('small', '', r[2]), warn);
+    var end = el('div'), hex = el('input', 'hex'), back = el('button', 'back', 'original');
+    hex.type = 'text'; hex.maxLength = 7; hex.spellcheck = false; hex.disabled = true;
+    hex.setAttribute('aria-label', 'Código del color: ' + r[1]);
+    back.type = 'button'; back.setAttribute('aria-label', 'Volver al original: ' + r[1]);
+    end.append(hex, back);
+    row.append(pick, mid, end);
+    $('[data-rows]').appendChild(row);
+    ui[id] = { pick: pick, hex: hex, back: back, warn: warn };
+
+    var held = false;                  /* arrastrar por la paleta es un solo paso de "Deshacer" */
+    pick.addEventListener('input', function () { if (!held) { mark(); held = true; } set(id, pick.value); });
+    pick.addEventListener('change', function () { held = false; });
+    hex.addEventListener('input', function () {
+      var h = hexOf(hex.value), whole = /^#?[0-9a-f]{6}$/i.test(hex.value.trim());
+      hex.classList.toggle('is-bad', !h);
+      if (whole && h !== pick.value) { mark(); set(id, h, true); }
+    });
+    hex.addEventListener('change', function () {
+      var h = hexOf(hex.value);
+      if (h && h !== pick.value) { mark(); set(id, h); } else paint();
+    });
+    back.addEventListener('click', function () { mark(); set(id, ''); pick.focus(); });
+  });
+
+  function mark() { past.push(Object.assign({}, now)); if (past.length > 60) past.shift(); undoBtn.disabled = false; }
+  function set(id, h, typing) {
+    if (h && h !== base[id]) now[id] = h; else delete now[id];
+    paint(typing ? id : '');
+    soon();
+  }
+  function use(colors) { mark(); now = tidy(colors); paint(); send(); }
+  function paint(typing) {
+    if (!base) return;
+    ROWS.forEach(function (r) {
+      var id = r[0], u = ui[id], v = now[id] || base[id];
+      u.pick.disabled = u.hex.disabled = false;
+      u.pick.value = v;
+      if (typing !== id) { u.hex.value = v; u.hex.classList.remove('is-bad'); }
+      u.back.disabled = !now[id];
+    });
+    put(DRAFT, now);
+    var changed = !same(now, live);
+    go.disabled = busy || !changed;
+    $('[data-state]').textContent = changed ? 'Vista previa: sin publicar' : 'Así está publicada';
+  }
+  function notes(m) {
+    ROWS.forEach(function (r) {
+      var id = r[0], t = '';
+      if (m.notas[id] === 'oscuro') t = 'Lo he oscurecido: tu web es de noche y con un fondo claro no se verían las ventanas ni el cielo.';
+      else if (m.notas[id] === 'claro') t = 'Lo he aclarado para que se pueda leer.';
+      else if (m.avisos.indexOf(id) >= 0) t = id === 'texto' ? 'Se lee mal sobre este fondo. Prueba uno más claro.' : 'Se ve poco sobre este fondo. Prueba uno más claro.';
+      ui[id].warn.textContent = t; ui[id].warn.hidden = !t;
+    });
+  }
+
+  undoBtn.addEventListener('click', function () {
+    if (!past.length) return;
+    now = past.pop(); undoBtn.disabled = !past.length;
+    paint(); send();
+  });
+
+  /* --- Paletas ------------------------------------------------------------------- */
+  function merge() {                     /* las de este aparato mandan sobre las publicadas */
+    var seen = {}, gone = get(MINE + '-fuera', []);
+    return palettes(get(MINE, [])).concat(remote).filter(function (p) {
+      if (seen[p.nombre] || gone.indexOf(p.nombre) >= 0) return false;
+      return (seen[p.nombre] = true);
+    });
+  }
+  function card(p, mine) {
+    var box = el('div', 'pal' + (mine ? ' is-mine' : '')), b = el('button'), chips = el('span', 'chips');
+    b.type = 'button';
+    b.appendChild(el('b', '', p.nombre));
+    ROWS.forEach(function (r) { var i = el('i'); i.style.background = p.colores[r[0]] || base[r[0]]; chips.appendChild(i); });
+    b.appendChild(chips);
+    b.addEventListener('click', function () { use(p.colores); });
+    box.appendChild(b);
+    if (mine) {
+      var x = el('button', 'x', '✕');
+      x.type = 'button'; x.setAttribute('aria-label', 'Borrar la paleta ' + p.nombre);
+      x.addEventListener('click', function () {
+        if (!confirm('¿Borrar la paleta "' + p.nombre + '"?')) return;
+        put(MINE + '-fuera', get(MINE + '-fuera', []).concat(p.nombre));
+        put(MINE, merge());
+        drawPals();
+      });
+      box.appendChild(x);
+    }
+    return box;
+  }
+  function drawPals() {
+    var box = $('[data-pals]');
+    box.textContent = '';
+    box.appendChild(card({ nombre: 'Los originales', colores: {} }));
+    /* si una coincide con los originales, no se repite */
+    READY.forEach(function (p) { if (Object.keys(tidy(p.colores)).length) box.appendChild(card(p)); });
+    merge().forEach(function (p) { box.appendChild(card(p, true)); });
+  }
+  $('[data-keep]').addEventListener('click', function () {
+    var input = $('[data-name]'), name = input.value.trim();
+    if (!base) return;
+    if (!name) { input.focus(); return; }
+    put(MINE + '-fuera', get(MINE + '-fuera', []).filter(function (n) { return n !== name; }));
+    put(MINE, [{ nombre: name, colores: now }].concat(merge().filter(function (p) { return p.nombre !== name; })));
+    input.value = '';
+    drawPals();
+    say('Paleta "' + name + '" guardada.', 'ok');
+  });
+
+  /* Al azar pero con gusto: un tono manda y los demas se colocan alrededor */
+  function hsl(h, s, l) {
+    h = ((h % 360) + 360) % 360; s /= 100; l /= 100;
+    var a = s * Math.min(l, 1 - l);
+    return '#' + [0, 8, 4].map(function (n) {
+      var k = (n + h / 30) % 12, v = Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))));
+      return (v < 16 ? '0' : '') + v.toString(16);
+    }).join('');
+  }
+  $('[data-luck]').addEventListener('click', function () {
+    if (!base) return;
+    var h = Math.random() * 360, side = Math.random() < 0.5 ? 1 : -1;
+    use({
+      fondo: hsl(h - side * 20, 45, 6), vino: hsl(h, 60, 23), rosa: hsl(h, 85, 69), lila: hsl(h + side * 40, 65, 77),
+      azul: hsl(h + side * 80, 70, 78), neon: hsl(h + 180, 75, 65), oro: hsl(h + side * 150, 65, 68), texto: hsl(h, 60, 95)
+    });
+  });
+
+  /* --- Lo que se ve al lado -------------------------------------------------------- */
+  $('[data-page]').addEventListener('change', function () { open(this.value); });
+  document.querySelectorAll('[data-size]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      document.querySelectorAll('[data-size]').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      $('[data-stage]').classList.toggle('is-phone', b.dataset.size === 'phone');
+    });
+  });
+  var cmp = $('[data-compare]');
+  function hold(on) { if (on !== compare) { compare = on; send(); } }
+  cmp.addEventListener('pointerdown', function (e) { cmp.setPointerCapture(e.pointerId); hold(true); });
+  ['pointerup', 'pointercancel', 'blur'].forEach(function (t) { cmp.addEventListener(t, function () { hold(false); }); });
+  cmp.addEventListener('keydown', function (e) { if (e.key === ' ' || e.key === 'Enter') hold(true); });
+  cmp.addEventListener('keyup', function () { hold(false); });
+  cmp.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  /* --- Publicar: un commit que solo toca colores.json --------------------------------- */
+  function gh(path, method, body) {
+    return fetch(API + path, {
+      method: method || 'GET', cache: 'no-store',
+      headers: {
+        'Authorization': 'Bearer ' + token(), 'Accept': 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json'
+      },
+      body: body ? JSON.stringify(body) : undefined
+    }).then(function (r) {
+      if (r.status === 401 || r.status === 403) throw new Error('token');
+      if (!r.ok) { var e = new Error('http'); e.status = r.status; throw e; }
+      return r.json();
+    });
+  }
+  function b64(text) {
+    var s = '';
+    new TextEncoder().encode(text).forEach(function (b) { s += String.fromCharCode(b); });
+    return btoa(s);
+  }
+  function commit(text, tries) {
+    return gh('/contents/' + FILE + '?ref=main').then(function (f) { return f.sha; }, function (e) {
+      if (e.status === 404) return undefined;
+      throw e;
+    }).then(function (sha) {
+      return gh('/contents/' + FILE, 'PUT', { message: 'Colores de la web desde el panel', branch: 'main', sha: sha, content: b64(text) });
+    }).catch(function (e) {
+      if ((e.status === 409 || e.status === 422) && tries) return commit(text, tries - 1);
+      throw e;
+    });
+  }
+  function publish() {
+    var mine = Object.assign({}, now), list = merge();
+    busy = true; go.disabled = true;
+    say('Publicando…');
+    commit(JSON.stringify({ colores: mine, guardadas: list }, null, 2) + '\n', 2).then(function () {
+      live = mine; remote = list;
+      put(MINE + '-fuera', []);
+      say('¡Publicado! En 1 o 2 minutos lo verá todo el mundo.', 'ok');
+    }).catch(function (e) {
+      say(e.message === 'token'
+        ? 'GitHub no acepta el token (¿caducó?). Pulsa "Olvidar token" y pega uno nuevo.'
+        : 'No se pudo publicar (¿sin internet?). Tus colores siguen aquí: prueba otra vez.', 'err');
+    }).then(function () { busy = false; paint(); });
+  }
+  function showForget() { $('[data-forget]').hidden = !token(); }
+  go.addEventListener('click', function () {
+    if (token()) { publish(); return; }
+    $('[data-tok]').hidden = false; $('[data-tok-in]').focus();
+  });
+  $('[data-tok-ok]').addEventListener('click', function () {
+    var v = $('[data-tok-in]').value.trim();
+    if (!/^(github_pat_|ghp_)/.test(v)) { say('Eso no parece un token (empieza por github_pat_).', 'err'); return; }
+    try { localStorage.setItem(KEY, v); } catch (e) {}
+    $('[data-tok-in]').value = ''; $('[data-tok]').hidden = true;
+    showForget(); publish();
+  });
+  $('[data-forget]').addEventListener('click', function () {
+    if (!confirm('¿Olvidar el token en este aparato? Tendrás que pegarlo otra vez.')) return;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    showForget(); say('Token olvidado.');
+  });
+
+  showForget();
+  open('');
+})();
+</script>
+</body>
+</html>
